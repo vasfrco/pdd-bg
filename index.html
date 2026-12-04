@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Билеты ПДД Болгарии</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: спокойный тренажёр, как кабинка на экзамене
+   IDEA: синяя информационная табличка над дорогой + карточка билета
+   PICTURE: сетка билетов-«номерных знаков», затем сама карточка вопроса
+   COLOUR and TYPE: синий дорожных знаков, белый, красный, жёлтая разметка; Overpass
+   LAYOUT: синяя шапка-табличка, вкладки, сетка/список, карточка вопроса с разбором */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f4,#16191d);--card:light-dark(#fff,#22262b);--ink:light-dark(#14181d,#eceff2);
+--mute:light-dark(#5b6570,#9aa4ae);--line:light-dark(#d7dde3,#363c43);
+--blue:#0b5cad;--blue2:light-dark(#e6effa,#1c2c40);--red:#d32027;--red2:light-dark(#fdeced,#3a1f21);
+--green:#1d8a43;--green2:light-dark(#e7f5ec,#1a3324);--yellow:#ffd21f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+header{background:var(--blue);color:#fff;padding:14px max(4vw,14px) 0;border-bottom:6px solid #fff;box-shadow:0 6px 0 var(--blue)}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;max-width:1100px;margin:auto}
+h1{font-size:clamp(22px,3vw,30px);line-height:1.05;margin:0;font-weight:800;flex:1 1 auto}
+h1 a{color:inherit;text-decoration:none}
+h1 small{display:block;font-size:14px;font-weight:400;opacity:.85;margin-top:4px}
+.seg{display:flex;border:2px solid #fff;border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;color:#fff;padding:8px 12px;min-height:40px;font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
+.score{font-weight:800;font-size:15px;white-space:nowrap}
+.strip{display:flex;gap:6px;overflow-x:auto;max-width:1100px;margin:12px auto 0;padding:4px 2px 12px;scrollbar-width:thin}
+.strip button{flex:none;min-width:38px;height:38px;border-radius:6px;border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-weight:600;font-size:14px;padding:0 8px}
+.strip button.cur{background:#fff;color:var(--blue);border-color:#fff}
+.strip button.ok{background:var(--green);border-color:var(--green)}
+.strip button.bad{background:var(--red);border-color:var(--red)}
+.strip button.ans{background:rgba(255,255,255,.25)}
+main{max-width:1100px;margin:auto;padding:22px max(4vw,14px) 60px}
+.card{background:var(--card);border-radius:14px;padding:clamp(16px,3vw,28px);box-shadow:0 1px 0 var(--line),0 10px 30px -18px rgba(0,0,0,.35)}
+h2{font-size:22px;margin:0 0 12px}
+.lead{color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.tk{border:2px solid var(--line);background:var(--card);border-radius:10px;padding:10px 6px;text-align:center;min-height:72px}
+.tk b{display:block;font-size:22px;line-height:1}
+.tk span{font-size:12px;color:var(--mute)}
+.tk.pass{border-color:var(--green);background:var(--green2)}
+.tk.fail{border-color:var(--red);background:var(--red2)}
+.tk.part{border-color:var(--blue)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:8px 16px;font-weight:700;min-height:44px}
+.tabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.tl{display:grid;gap:8px}
+.tl button{display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;border:2px solid var(--line);background:var(--card);border-radius:10px;padding:12px 14px;min-height:52px}
+.tl small{color:var(--mute);text-align:right;flex:0 0 auto;max-width:42%}
+.bar0{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}.bar0 i{display:block;height:100%;background:var(--green)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 14px;color:var(--mute);font-size:14px;margin-bottom:10px}
+.meta b{color:var(--ink)}
+.pill{background:var(--blue2);color:var(--blue);border-radius:99px;padding:2px 10px;font-weight:600}
+:root[data-theme=dark] .pill{color:#8cbcf0}
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.qgrid.nomedia{grid-template-columns:minmax(0,1fr)}
+.qbg{font-size:clamp(19px,2.2vw,23px);font-weight:600;line-height:1.3;margin:0;white-space:pre-line;text-wrap:pretty}
+.qru{color:var(--mute);margin:8px 0 0;font-size:16px;white-space:pre-line}
+.media img,.media video{width:100%;border-radius:10px;display:block;background:#000}
+.media img{background:transparent}
+.ans{display:grid;gap:10px;margin-top:20px}
+.ans.pics{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.a{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px;min-height:52px}
+.a .k{flex:none;width:28px;height:28px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:14px}
+.a .t{display:block;font-weight:600}.a .r{display:block;color:var(--mute);font-size:15px;margin-top:2px}
+.pics .a{flex-direction:column;align-items:center}
+.a .cap{display:block;font-size:13px;line-height:1.3;margin-top:6px;color:#333;text-align:center}
+.pics .a img{max-width:100%;max-height:150px;object-fit:contain}
+.a.sel{border-color:var(--blue);background:var(--blue2)}.a.sel .k{background:var(--blue);border-color:var(--blue);color:#fff}
+.a.right{border-color:var(--green);background:var(--green2)}.a.right .k{background:var(--green);border-color:var(--green);color:#fff}
+.a.wrong{border-color:var(--red);background:var(--red2)}.a.wrong .k{background:var(--red);border-color:var(--red);color:#fff}
+.a.miss{border-style:dashed;border-color:var(--green)}
+.a[disabled]{cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:center}
+.btn{min-height:46px;padding:10px 20px;border-radius:10px;border:0;font-weight:800;background:var(--blue);color:#fff}
+.btn.sec{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn[disabled]{opacity:.45;cursor:default}
+.hint{color:var(--mute);font-size:14px}
+.fb{margin-top:20px;border-radius:12px;padding:16px 18px;border-left:6px solid}
+.fb.ok{background:var(--green2);border-color:var(--green)}.fb.no{background:var(--red2);border-color:var(--red)}
+.fb h3{margin:0 0 6px;font-size:18px}.fb p{margin:6px 0}
+.law{margin-top:10px}.law summary{cursor:pointer;font-weight:600;color:var(--accent,#2457a6)}.lawi{margin-top:8px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:14px}.lawi p{margin:6px 0 0}.lbg{color:#555;font-style:italic}
+.refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:0;list-style:none}
+.refs li{font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+details.why summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:32px}
+.sum{text-align:center}
+.big{font-size:clamp(44px,8vw,72px);font-weight:800;line-height:1}
+.verdict{font-size:20px;font-weight:800;margin:8px 0}
+.mist{text-align:left;margin-top:18px;display:grid;gap:8px}
+.mist button{text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px 14px}
+.toggle{display:flex;align-items:center;gap:10px;margin:0 0 16px;font-weight:600}
+.toggle input{width:22px;height:22px}
+.note{color:var(--mute);font-size:13px;margin-top:26px}
+@media(max-width:700px){.qgrid{grid-template-columns:minmax(0,1fr)}.media{order:-1}.bar .hint{display:none}}
+@media(prefers-reduced-motion:no-preference){.card{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
+.ob{list-style:none;padding:0;margin:6px 0 12px;display:grid;gap:8px}.ob li{padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.7);border-left:4px solid #c9cdd3;line-height:1.4}.ob li.y{border-left-color:#3d8b4f}.ob li.n{border-left-color:#c0453a}.ob li.y b{color:#3d8b4f}.ob li.n b{color:#c0453a}.obt{margin:12px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1><a href="#home" id="ttl">Билеты ПДД Болгарии · B</a><small id="sub">Официальные экзаменационные вопросы с переводом и разбором</small></h1>
+    <div class="seg" role="group" aria-label="Язык">
+      <button data-l="both">BG + RU</button><button data-l="bg">BG</button><button data-l="ru">RU</button>
+    </div>
+    <div class="score" id="score"></div>
+  </div>
+  <nav class="strip" id="strip" aria-label="Вопросы"></nav>
+</header>
+<main id="main"><div class="card">Загружаю базу вопросов…</div></main>
+<script>
+{
+const KEY='pdd_bg_v2';
+const S={D:null,byId:{},lang:'both',home:'tickets',exam:false,run:null,stats:{},tickets:{}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const main=$('main'),strip=$('strip'),scoreEl=$('score');
+function save(){try{localStorage.setItem(KEY,JSON.stringify({lang:S.lang,stats:S.stats,tickets:S.tickets,exam:S.exam,ts:Date.now()}))}catch(e){};cloudSave()}
+const TG=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData?Telegram.WebApp:null;
+let cloudT=null,cloudReady=false;
+function cloudSave(){if(!TG||!TG.CloudStorage||!cloudReady)return;clearTimeout(cloudT);cloudT=setTimeout(()=>{try{
+  const j=JSON.stringify({lang:S.lang,stats:S.stats,tickets:S.tickets,exam:S.exam,ts:Date.now()});
+  const parts=[];for(let i=0;i<j.length;i+=3800)parts.push(j.slice(i,i+3800));
+  parts.forEach((p,i)=>TG.CloudStorage.setItem('p'+i,p));TG.CloudStorage.setItem('pn',String(parts.length));
+}catch(e){}},800)}
+function cloudLoad(cb){if(!TG||!TG.CloudStorage)return cb();TG.CloudStorage.getItem('pn',(e,n)=>{n=+n||0;if(e||!n)return cb();
+  const ks=[...Array(n).keys()].map(i=>'p'+i);TG.CloudStorage.getItems(ks,(e2,v)=>{try{if(!e2){const o=JSON.parse(ks.map(k=>v[k]||'').join(''));
+    const loc=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(!loc||!loc.ts||o.ts>=loc.ts||Object.keys(o.stats||{}).length>Object.keys(loc.stats||{}).length){S.lang=o.lang||'both';S.stats=o.stats||{};S.tickets=o.tickets||{};S.exam=!!o.exam}}}catch(x){}cb()})})}
+
+function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o){S.lang=o.lang||'both';S.stats=o.stats||{};S.tickets=o.tickets||{};S.exam=!!o.exam}}catch(e){}}
+const showBg=()=>S.lang!=='ru', showRu=()=>S.lang!=='bg';
+const okIds=q=>q.answers.filter(a=>a.ok).map(a=>a.id);
+const isRight=(q,sel)=>{const ok=okIds(q);return sel.length===ok.length&&ok.every(i=>sel.includes(i))};
+const plural=n=>n===1?'ответ':(n<5?'ответа':'ответов');
+const qtext=q=>showRu()&&q.ru?q.ru:q.bg;
+const PK={},PKD={};
+function pack(t){if(!PK[t])PK[t]=fetch(`data/img/t${t}.json`).then(r=>r.json()).then(d=>{PKD[t]=d;return d}).catch(()=>{PKD[t]={};return {}});return PK[t]}
+const hasImg=q=>q.img||q.answers.some(a=>a.img);
+const src=(q,p)=>{const d=PKD[q.t];return d?(d[p.split('/').pop()]||''):''};
+
+/* ---------- запуск набора вопросов ---------- */
+function start(kind,arg){
+  let ids=[],title='';
+  if(kind==='t'){ids=S.D.tickets[arg-1];title=`Билет ${arg}`}
+  if(kind==='topic'){ids=S.D.questions.filter(q=>q.t==arg).map(q=>q.id);title=S.D.topics[arg]}
+  if(kind==='mist'){ids=Object.keys(S.stats).filter(k=>S.stats[k]===0).map(Number).filter(i=>S.byId[i]);title='Мои ошибки'}
+  if(!ids.length){S.run=null;location.hash='home';return}
+  const exam=kind==='t'&&S.exam;
+  S.run={kind,arg,title,ids,i:0,st:{},exam,end:exam?Date.now()+40*60000:0,done:false};
+  location.hash=kind==='t'?'t-'+arg:kind==='topic'?'topic-'+arg:'mistakes';
+}
+function st(q){return S.run.st[q.id]||(S.run.st[q.id]={sel:[],done:false})}
+function pts(){return S.run.ids.reduce((t,id)=>{const q=S.byId[id],s=S.run.st[id];return t+((s&&(s.done||S.run.done)&&isRight(q,s.sel))?q.pts:0)},0)}
+function total(){return S.run.ids.reduce((t,id)=>t+S.byId[id].pts,0)}
+
+/* ---------- отрисовка ---------- */
+function renderStrip(){
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===S.lang));
+  const R=S.run;
+  if(!R||R.view==='sum'&&false){strip.innerHTML='';strip.hidden=true;}
+  if(!R){strip.hidden=true;scoreEl.textContent=`${S.D.questions.length} вопросов`;$('ttl').textContent='Билеты ПДД Болгарии · B';return}
+  strip.hidden=false;$('ttl').textContent=R.title;
+  strip.innerHTML=R.ids.map((id,k)=>{const s=R.st[id];let c='';
+    if(s&&(s.done||R.done))c=isRight(S.byId[id],s.sel)?'ok':'bad';else if(s&&s.sel.length&&R.exam)c='ans';
+    if(!R.sum&&k===R.i)c+=' cur';return `<button class="${c}" data-go="${k}" aria-label="Вопрос ${k+1}">${k+1}</button>`}).join('');
+  const cur=strip.querySelector('.cur');if(cur)cur.scrollIntoView({block:'nearest',inline:'center'});
+  if(R.exam&&!R.done){const left=Math.max(0,R.end-Date.now());scoreEl.textContent=`⏱ ${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,'0')} · ${R.ids.filter(id=>R.st[id]?.sel.length).length}/${R.ids.length}`}
+  else scoreEl.textContent=`${pts()} / ${total()} баллов`;
+}
+function txt(bg,ru){return (showBg()&&bg?`<span class="t">${esc(bg)}</span>`:'')+(showRu()&&ru?`<span class="${showBg()&&bg?'r':'t'}">${esc(ru)}</span>`:'')+(!showBg()&&!ru?`<span class="t">${esc(bg)}</span>`:'')}
+
+function renderHome(){
+  const tk=S.D.tickets.map((t,k)=>{const r=S.tickets[k+1];let c='',s='не начат';
+    if(r){c=r.pass?'pass':'fail';s=`${r.pts} / ${r.total}`}
+    else{const n=t.filter(id=>id in S.stats).length;if(n){c='part';s=`${n}/45`}}
+    return `<button class="tk ${c}" data-t="${k+1}"><b>${k+1}</b><span>${s}</span></button>`}).join('');
+  const tp=Object.entries(S.D.topics).map(([k,name])=>{const qs=S.D.questions.filter(q=>q.t==k);const ok=qs.filter(q=>S.stats[q.id]===1).length;const ru=qs.filter(q=>q.ru).length;
+    return `<button data-topic="${k}"><span><b>${esc(name)}</b><div class="bar0"><i style="width:${Math.round(ok/qs.length*100)}%"></i></div></span><small>${ok}/${qs.length}${ru<qs.length?` · перевод ${Math.round(ru/qs.length*100)}%`:''}</small></button>`}).join('');
+  const nm=Object.values(S.stats).filter(v=>v===0).length;
+  const done=Object.keys(S.stats).length,right=Object.values(S.stats).filter(v=>v===1).length;
+  main.innerHTML=`<section class="card">
+    <div class="tabs" role="tablist"><button data-home="tickets" aria-pressed="${S.home==='tickets'}">Билеты</button><button data-home="topics" aria-pressed="${S.home==='topics'}">По темам</button><button data-mist ${nm?'':'disabled'} aria-pressed="false">Мои ошибки${nm?` · ${nm}`:''}</button></div>
+    ${S.home==='tickets'?`<label class="toggle"><input type="checkbox" id="exam" ${S.exam?'checked':''}> Режим экзамена: 40 минут, ответы в конце, сдано от 87 из 97 баллов</label><div class="grid">${tk}</div>`
+      :`<div class="tl">${tp}</div>`}
+    <p class="note">Решено ${done} из ${S.D.questions.length} вопросов, верно в последний раз — ${right}. Каждый вопрос базы входит хотя бы в один билет; структура билета повторяет настоящую листовку.</p>
+  </section>`;
+}
+function renderQ(){
+  const R=S.run,q0=S.byId[R.ids[R.i]];
+  if(hasImg(q0)&&!PKD[q0.t]){main.innerHTML='<div class="card">Загружаю картинки…</div>';pack(q0.t).then(()=>{if(S.run===R&&S.byId[R.ids[R.i]]===q0&&!R.sum)renderQ()});return}
+  const nx=S.byId[R.ids[R.i+1]];if(nx&&hasImg(nx))pack(nx.t);
+  const q=q0,s=st(q),pics=q.answers.every(a=>a.img),show=s.done||R.done;
+  const media=q.video?`<div class="media"><video data-v="${esc(q.video)}" controls playsinline preload="metadata"></video><div class="hint">Видеовопрос: на экзамене ролик можно посмотреть ограниченное число раз.</div></div>`
+    :q.img?`<div class="media"><img src="${esc(src(q,q.img))}" alt="Иллюстрация к вопросу"></div>`:'';
+  const ans=q.answers.map((a,k)=>{let c='';if(show){if(a.ok&&s.sel.includes(a.id))c='right';else if(!a.ok&&s.sel.includes(a.id))c='wrong';else if(a.ok)c='miss right'}else if(s.sel.includes(a.id))c='sel';
+    const body=a.img?`<img src="${esc(src(q,a.img))}" alt="Вариант ${k+1}">${show&&a.cap?`<span class="cap">${esc(a.cap)}</span>`:''}`:`<span>${txt(a.bg,a.ru)}</span>`;
+    return `<button class="a ${c}" data-a="${a.id}" ${show?'disabled':''}><span class="k">${k+1}</span>${body}</button>`}).join('');
+  let fb='';
+  if(show){const r=isRight(q,s.sel);
+    const corr=q.answers.filter(a=>a.ok).map(a=>a.img?`вариант ${q.answers.indexOf(a)+1}`:(showRu()&&a.ru?a.ru:a.bg)).map(esc).join('; ');
+    const lk=(q.lk||[]).filter(k=>S.D.law&&S.D.law[k]);
+    const lawH=lk.length?`<details class="law"><summary>Текст закона</summary>${lk.map(k=>{const [src,bg,ru]=S.D.law[k];return `<div class="lawi"><b>${esc(src)}</b>${showBg()?`<p class="lbg">${esc(bg).replace(/\n/g,'<br>')}</p>`:''}<p class="lru">${esc(ru).replace(/\n/g,'<br>')}</p></div>`}).join('')}</details>`:'';
+    const obH=(q.ob&&q.ob.length)?`<p class="obt"><b>Разбор вариантов</b></p><ul class="ob">${q.ob.map(([i,ok,t])=>`<li class="${ok?'y':'n'}"><b>${i+1} ${ok?'✔':'✘'}</b> ${esc(t)}</li>`).join('')}</ul>`:'';
+    const exp=q.ex?`<p>${esc(q.ex)}</p>${obH}${lawH||(q.refs.length?`<ul class="refs">${q.refs.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:'')}`:'<p class="hint">Разбор этого вопроса ещё готовится.</p>';
+    fb=r?`<div class="fb ok"><h3>Верно · +${q.pts}</h3><details class="why"><summary>Почему так</summary>${exp}</details></div>`
+        :`<div class="fb no"><h3>${s.sel.length?'Ошибка':'Нет ответа'}</h3><p><b>Правильно:</b> ${corr}</p>${exp}</div>`}
+  const last=R.i===R.ids.length-1;
+  const btn=R.exam&&!R.done?`<button class="btn" id="next">${last?'Завершить экзамен':'Следующий →'}</button>`
+    :s.done||R.done?`<button class="btn" id="next">${last?'Итоги':'Следующий →'}</button>`:`<button class="btn" id="check" ${s.sel.length?'':'disabled'}>Проверить</button>`;
+  main.innerHTML=`<article class="card">
+    <div class="meta"><b>Вопрос ${R.i+1} из ${R.ids.length}</b><span class="pill">${q.pts} ${q.pts===1?'балл':'балла'}</span><span>${q.n>1?`Выберите ${q.n} ${plural(q.n)}`:'Один правильный ответ'}</span><span>${esc(S.D.topics[q.t])}</span></div>
+    <div class="qgrid ${media?'':'nomedia'}"><div>
+      ${showBg()||!q.ru?`<p class="qbg">${esc(q.bg)}</p>`:''}${showRu()&&q.ru?`<p class="${showBg()?'qru':'qbg'}">${esc(q.ru)}</p>`:''}${showRu()&&!q.ru?'<p class="qru">Перевод готовится.</p>':''}
+      <div class="ans ${pics?'pics':''}">${ans}</div></div>${media}</div>
+    ${fb}
+    <div class="bar">${btn}<button class="btn sec" id="prev" ${R.i?'':'disabled'}>← Назад</button><button class="btn sec" id="home">К списку</button>
+      <span class="hint">1–4 выбор, Enter — дальше</span></div></article>
+    <p class="note">Тексты вопросов — официальная база ИААА. Картинки и видео пока с avtoizpit.com, перед публичным запуском их нужно заменить.</p>`;
+}
+function finish(){const R=S.run;R.done=true;R.sum=true;
+  R.ids.forEach(id=>{const s=R.st[id];if(s&&(s.done||R.exam))S.stats[id]=isRight(S.byId[id],s.sel)?1:0});
+  if(R.kind==='t'&&R.ids.every(id=>R.st[id]&&(R.st[id].done||R.exam))){const p=pts(),t=total();S.tickets[R.arg]={pts:p,total:t,pass:p>=Math.round(t*87/97)}}
+}
+function renderSum(){
+  const R=S.run,p=pts(),t=total(),need=Math.round(t*87/97);
+  const bad=R.ids.map((id,k)=>({q:S.byId[id],k})).filter(o=>!isRight(o.q,R.st[o.q.id]?.sel||[]));
+  main.innerHTML=`<article class="card sum"><div class="big">${p} / ${t}</div>
+    ${R.kind==='t'?`<div class="verdict" style="color:${p>=need?'var(--green)':'var(--red)'}">${p>=need?'Сдано':'Не сдано'} — нужно ${need}</div>`:''}
+    <p>Ошибок и пропусков: ${bad.length}.</p>
+    <div class="bar" style="justify-content:center">${bad.length?'<button class="btn" id="redo">Перерешать ошибки</button>':''}<button class="btn sec" id="again">Пройти заново</button><button class="btn sec" id="home">К списку</button></div>
+    ${bad.length?`<div class="mist">${bad.map(o=>`<button data-go="${o.k}"><b>${o.k+1}.</b> ${esc(qtext(o.q))}</button>`).join('')}</div>`:''}</article>`;
+}
+const VB={};function vid(p){const n=p.split('/').pop().replace('.mp4','');if(!VB[n])VB[n]=fetch(`data/vid/${n}.json`).then(r=>r.json()).then(o=>{const b=atob(o.d),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return URL.createObjectURL(new Blob([u],{type:'video/mp4'}))});return VB[n]}
+function hookVids(){document.querySelectorAll('video[data-v]').forEach(v=>{if(v.src)return;vid(v.dataset.v).then(u=>{v.src=u}).catch(()=>{v.src=v.dataset.v})})}
+function render(){if(!S.D)return;renderStrip();if(!S.run)renderHome();else if(S.run.sum)renderSum();else renderQ();save();hookVids()}
+function go(k){const R=S.run;R.sum=false;R.i=Math.max(0,Math.min(R.ids.length-1,k));render();window.scrollTo({top:0})}
+function keep(f){const y=window.scrollY;const m=document.querySelector('main')||document.body;m.style.minHeight=m.offsetHeight+'px';f();window.scrollTo(0,y);requestAnimationFrame(()=>{window.scrollTo(0,y);setTimeout(()=>{window.scrollTo(0,y);m.style.minHeight=''},300)})}
+function check(){const q=S.byId[S.run.ids[S.run.i]],s=st(q);if(!s.sel.length||s.done)return;s.done=true;S.stats[q.id]=isRight(q,s.sel)?1:0;keep(render)}
+function next(){const R=S.run;if(R.i===R.ids.length-1){finish();render()}else go(R.i+1)}
+function toggle(id){const R=S.run,q=S.byId[R.ids[R.i]],s=st(q);if(s.done||R.done)return;
+  if(q.n===1)s.sel=[id];else s.sel=s.sel.includes(id)?s.sel.filter(x=>x!==id):[...s.sel,id];keep(render)}
+
+function route(){const h=location.hash.slice(1);let m;
+  if(!S.D)return;
+  if((m=h.match(/^t-(\d+)$/))){const n=+m[1];if(!S.run||S.run.kind!=='t'||S.run.arg!==n)start('t',n)}
+  else if((m=h.match(/^topic-(\d+)$/))){if(!S.run||S.run.kind!=='topic'||S.run.arg!==m[1])start('topic',m[1])}
+  else if(h==='mistakes'){if(!S.run||S.run.kind!=='mist')start('mist')}
+  else S.run=null;
+  render();window.scrollTo({top:0})}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.l){S.lang=t.dataset.l;return render()}
+  if(t.dataset.t){S.run=null;return location.hash='t-'+t.dataset.t}
+  if(t.dataset.topic){S.run=null;return location.hash='topic-'+t.dataset.topic}
+  if(t.dataset.home){S.home=t.dataset.home;return render()}
+  if('mist' in t.dataset){S.run=null;return location.hash='mistakes'}
+  if(t.dataset.go)return go(+t.dataset.go);
+  if(t.dataset.a)return toggle(+t.dataset.a);
+  if(t.id==='check')return check();
+  if(t.id==='next')return next();
+  if(t.id==='prev')return go(S.run.i-1);
+  if(t.id==='home'){S.run=null;return location.hash='home'}
+  if(t.id==='again'){const R=S.run;S.run=null;start(R.kind,R.arg);return route()}
+  if(t.id==='redo'){const R=S.run,bad=R.ids.filter(id=>!isRight(S.byId[id],R.st[id]?.sel||[]));S.run={kind:'redo',title:'Работа над ошибками',ids:bad,i:0,st:{},exam:false,done:false};return render()}
+});
+document.addEventListener('change',e=>{if(e.target.id==='exam'){S.exam=e.target.checked;save()}});
+document.addEventListener('keydown',e=>{
+  if(!S.run||S.run.sum||e.target.tagName==='VIDEO'||e.target.tagName==='INPUT')return;const R=S.run,q=S.byId[R.ids[R.i]],s=st(q);
+  if(/^[1-4]$/.test(e.key)){const a=q.answers[+e.key-1];if(a)toggle(a.id)}
+  else if(e.key==='Enter'){e.preventDefault();(s.done||R.done||R.exam)?next():check()}
+  else if(e.key==='ArrowRight')go(R.i+1);else if(e.key==='ArrowLeft')go(R.i-1);
+});
+setInterval(()=>{const R=S.run;if(R&&R.exam&&!R.done){if(Date.now()>=R.end){finish();render()}else renderStrip()}},1000);
+window.addEventListener('hashchange',route);
+load();if(TG){try{TG.ready();TG.expand()}catch(e){}}
+cloudLoad(()=>{cloudReady=true;if(S.D)route()});
+fetch('data/bank.json').then(r=>r.json()).then(d=>{S.D=d;d.questions.forEach(q=>S.byId[q.id]=q);route()})
+  .catch(()=>{main.innerHTML='<div class="card">Не удалось загрузить базу. Обновите страницу.</div>'});
+}
+</script>
+</body>
+</html>
