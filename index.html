@@ -102,6 +102,10 @@ details.why summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:
 @media(max-width:700px){.qgrid{grid-template-columns:minmax(0,1fr)}.media{order:-1}.bar .hint{display:none}}
 @media(prefers-reduced-motion:no-preference){.card{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
 .ob{list-style:none;padding:0;margin:6px 0 12px;display:grid;gap:8px}.ob li{padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.7);border-left:4px solid #c9cdd3;line-height:1.4}.ob li.y{border-left-color:#3d8b4f}.ob li.n{border-left-color:#c0453a}.ob li.y b{color:#3d8b4f}.ob li.n b{color:#c0453a}.obt{margin:12px 0 0}
+.rg{margin-top:14px;border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}.rg summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:32px}
+.rgf{display:grid;gap:6px;margin:8px 0 4px}.rgr{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.rgq,.rga,.rge{border-radius:8px;padding:8px 10px;text-align:center;line-height:1.3}
+.rgq{border:1px solid #c9cdd3;background:#fff}.rgq small,.rge small{display:block;color:var(--mute);font-size:13px}.rga{border:1px solid #c0453a;background:#fbe9e8;color:#9b2c22;font-weight:700;min-width:92px}
+.rgn{color:var(--mute);font-size:13px;padding-left:14px}.rge{border:1px solid #3d8b4f;background:#eaf4e6;color:#2b6a3a;font-weight:700}.rge small{color:#2b6a3a;font-weight:400}
 </style>
 </head>
 <body>
@@ -194,6 +198,11 @@ function renderHome(){
     <p class="note">Решено ${done} из ${S.D.questions.length} вопросов, верно в последний раз — ${right}. Каждый вопрос базы входит хотя бы в один билет; структура билета повторяет настоящую листовку.</p>
   </section>`;
 }
+const RGH=`<details class="rg"><summary>Шпаргалка: регулировщик</summary><p class="hint">Идёшь сверху вниз — первое совпадение решает.</p><div class="rgf">
+<div class="rgr"><div class="rgq"><b>Рука вверх?</b><small>в любой позе</small></div><div class="rga">все стоят</div></div><div class="rgn">↓ нет</div>
+<div class="rgr"><div class="rgq"><b>Видишь спину?</b><small>любые руки</small></div><div class="rga">стоп</div></div><div class="rgn">↓ нет</div>
+<div class="rgr"><div class="rgq"><b>Видишь грудь?</b><small>и руки опущены / в стороны</small></div><div class="rga">стоп</div></div><div class="rgn">↓ нет</div>
+<div class="rge">Правило препятствия<small>не въезжай в регулировщика и в его вытянутую руку</small></div></div></details>`;
 function renderQ(){
   const R=S.run,q0=S.byId[R.ids[R.i]];
   if(hasImg(q0)&&!PKD[q0.t]){main.innerHTML='<div class="card">Загружаю картинки…</div>';pack(q0.t).then(()=>{if(S.run===R&&S.byId[R.ids[R.i]]===q0&&!R.sum)renderQ()});return}
@@ -220,13 +229,19 @@ function renderQ(){
     <div class="meta"><b>Вопрос ${R.i+1} из ${R.ids.length}</b><span class="pill">${q.pts} ${q.pts===1?'балл':'балла'}</span><span>${q.n>1?`Выберите ${q.n} ${plural(q.n)}`:'Один правильный ответ'}</span><span>${esc(S.D.topics[q.t])}</span></div>
     <div class="qgrid ${media?'':'nomedia'}"><div>
       ${showBg()||!q.ru?`<p class="qbg">${esc(q.bg)}</p>`:''}${showRu()&&q.ru?`<p class="${showBg()?'qru':'qbg'}">${esc(q.ru)}</p>`:''}${showRu()&&!q.ru?'<p class="qru">Перевод готовится.</p>':''}
-      <div class="ans ${pics?'pics':''}">${ans}</div></div>${media}</div>
+      <div class="ans ${pics?'pics':''}">${ans}</div>${q.rg&&!(R.exam&&!R.done)?RGH:''}</div>${media}</div>
     ${fb}
     <div class="bar">${btn}<button class="btn sec" id="prev" ${R.i?'':'disabled'}>← Назад</button><button class="btn sec" id="home">К списку</button>
       <span class="hint">1–4 выбор, Enter — дальше</span></div></article>
     <p class="note">Тексты вопросов — официальная база ИААА. Картинки и видео пока с avtoizpit.com, перед публичным запуском их нужно заменить.</p>`;
 }
-function finish(){const R=S.run;R.done=true;R.sum=true;
+const LOG_URL='';
+function logResult(R){try{if(!LOG_URL)return;const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;if(!u)return;
+  const what=R.kind==='t'?`Билет ${R.arg}${R.exam?' (экзамен)':''}`:R.title||R.kind;
+  const ok=R.ids.filter(id=>isRight(S.byId[id],R.st[id]?.sel||[])).length;
+  let res=`${ok}/${R.ids.length} верно`;if(R.kind==='t'){const p=pts(),t=total();res=`${p}/${t} баллов — ${p>=Math.round(t*87/97)?'сдано':'не сдано'}`}
+  fetch(LOG_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:u.id,nick:u.username?'@'+u.username:[u.first_name,u.last_name].filter(Boolean).join(' '),what,res,init:TG.initData})}).catch(()=>{})}catch(e){}}
+function finish(){const R=S.run,was=R.done;R.done=true;R.sum=true;if(!was)logResult(R);
   R.ids.forEach(id=>{const s=R.st[id];if(s&&(s.done||R.exam))S.stats[id]=isRight(S.byId[id],s.sel)?1:0});
   if(R.kind==='t'&&R.ids.every(id=>R.st[id]&&(R.st[id].done||R.exam))){const p=pts(),t=total();S.tickets[R.arg]={pts:p,total:t,pass:p>=Math.round(t*87/97)}}
 }
