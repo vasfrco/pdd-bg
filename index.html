@@ -235,7 +235,7 @@ function renderQ(){
       <span class="hint">1–4 выбор, Enter — дальше</span></div></article>
     <p class="note">Тексты вопросов — официальная база ИААА. Картинки и видео пока с avtoizpit.com, перед публичным запуском их нужно заменить.</p>`;
 }
-const LOG_URL='';
+const LOG_URL='https://script.google.com/macros/s/AKfycbxQ0aFHhw7x4hrAStWad50ZstNNNB0wStGNW6L38NoAgqPgaL-tE_jABsbhlHn3joSx/exec';
 function logResult(R){try{if(!LOG_URL)return;const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;if(!u)return;
   const what=R.kind==='t'?`Билет ${R.arg}${R.exam?' (экзамен)':''}`:R.title||R.kind;
   const ok=R.ids.filter(id=>isRight(S.byId[id],R.st[id]?.sel||[])).length;
